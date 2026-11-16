@@ -1,0 +1,188 @@
+# Ultima Underworld II Data Extraction Toolkit - Cursor Rules
+
+## Project Overview
+
+This is a Python toolkit for extracting game data from Ultima Underworld II: Labyrinth of Worlds (1993 DOS game). The project parses proprietary binary file formats and exports structured data, plus a web viewer. It is the UW2 counterpart of UltimaUnderworldReader (UW1); most formats are shared, the differences are below.
+
+## Key File Formats
+
+### ARK archives (compressed in UW2)
+- Header: Int16 block count N, Int32 unknown, then 4 tables of N Int32s: offsets, flags (bit 1 = compressed), sizes, available space
+- Compressed block: Int32 uncompressed size, then LZSS data (flag byte, LSB first: 1 = literal byte, 0 = 2-byte copy record of count+3 bytes from position+18 in the 4 KB window)
+- `src/parsers/ark_parser.py` reads them (`decompress_uw2`); `web/js/save-parser.js` mirrors it
+
+### STRINGS.PAK (Huffman-compressed text, same as UW1)
+- Block 1: 74-83 world names ("You are in ..."), 370-398 race names (owner field)
+- Block 4 = object names (format: `article_name&plural`)
+- Block 5 = object conditions (groups of 6, picked by COMOBJ.DAT's quality type), key descriptions at 100 + owner
+- Block 6 = spell names
+- Block 7 = NPC names (index = conversation_slot + 16; 0-16 are barter phrases, 256+ creature names)
+- Block 9 = trap messages (text string trap: quality * 32 + owner)
+- Blocks 0x0E00 + slot = conversation strings
+
+### LEV.ARK (Level data container)
+- 320 blocks: 80 level slots x 4 (0-79 level data, 80-159 texture mapping, 160-239 automap, 240-319 map notes)
+- Level slot = world * 8 + level - 1; 42 slots hold a level (see `src/constants/levels.py`)
+- Level block 0x7E08 bytes: UW1's 0x7C08 layout, then the animation overlay table at 0x7C08
+  - 0x0000-0x3FFF: Tilemap (64×64 × 4 bytes)
+  - 0x4000-0x5AFF: Mobile objects (256 × 27 bytes)
+  - 0x5B00-0x72FF: Static objects (768 × 8 bytes)
+- Texture mapping 0x86 bytes: 64 Int16 indices into T64.TR (0-15 shared by floors and walls, 32 = ceiling), 6 door bytes
+
+### Object Data Layout (8 bytes base, same as UW1)
+```
+Word 0: bits 0-8 = item_id, bit 12 = enchanted, bit 14 = invisible, bit 15 = is_quantity
+Word 1: bits 0-6 = z_pos, bits 7-9 = heading, bits 10-12 = y_pos, bits 13-15 = x_pos
+Word 2: bits 0-5 = quality, bits 6-15 = next_index
+Word 3: bits 0-5 = owner, bits 6-15 = quantity_or_link
+```
+
+### CNV.ARK (Conversation bytecode)
+- Compressed ARK; same VM as UW1
+- UW2 renumbers most intrinsic functions: look them up by name in each conversation's import table
+- SAY_OP (0x27) = NPC speech; babl_menu (0) / babl_fmenu (1) = player responses
+
+## Object ID Ranges (0x000-0x1FF = 512 types)
+
+| Range | Category | Notes |
+|-------|----------|-------|
+| 0x00-0x0F | Melee weapons | Damage in OBJECTS.DAT |
+| 0x10-0x1F | Ammo, missiles, launchers | |
+| 0x20-0x3F | Armor | Crowns 0x30-0x32, rings 0x35-0x3A, shields 0x3B-0x3F |
+| 0x40-0x7F | NPCs | 64 creature types, mobile objects only |
+| 0x80-0x8F | Containers | Odd IDs 0x81-0x8B = open state; 0x8C key ring |
+| 0x90-0x97 | Light sources | 0x94-0x97 lit |
+| 0x98-0x9B | Wands | Link → spell object |
+| 0xA0 | Coins | quantity = gold amount |
+| 0xB0-0xBF | Food | 0xBB-0xBD ale, water, wine |
+| 0xE1-0xE7 | Potions | Any colour can hold any spell |
+| 0xE8-0xFF | Runes | 24 runestones (0xE0 blank) |
+| 0x102-0x10E | Keys | owner = lock ID; 0x101 lockpick, 0x10F lock |
+| 0x118-0x11F | Blackrock gems | Quest items |
+| 0x130-0x138 | Books, scrolls | link-512 = text index in block 3 |
+| 0x139-0x13A | Maps | |
+| 0x147 | Secret door | |
+| 0x15A | Moongate | |
+| 0x180-0x19F | Traps | |
+| 0x1A0-0x1BF | Triggers | 0x1B0-0x1BC repeat 0x1A0-0x1AC |
+
+## Important Encodings
+
+### Teleports and levels
+- Teleport trap (0x181): quality = x, owner = y, z_pos = destination level slot + 1 (0 = same level)
+- Stairs: same world; portals: another world. Higher level numbers are deeper, except in the Prison Tower (`ASCENDING_WORLDS`)
+
+### Ownership
+- owner field = race of the owning creatures (OBJECTS.DAT creature byte 9); name = block 1, 370 + race
+- Only types with COMOBJ.DAT byte 7 bit 7 can be owned
+
+### Enchantment System (same as UW1)
+Decode with `src/resolvers/enchantment_resolver.py` (mirrored in `web/js/enchantment.js`); don't add offset guesses elsewhere.
+- `is_quantity=True`: the spell is on the object if `is_enchanted` is set (not doors/world objects 0x140-0x17F); value = link & 0x1FF
+- Link to objects: the spell is on the first spell object (0x120) down the chain (wands, sceptres); its quality = charges
+- Flag bit 2 (word 0 bit 11) set: 0-63 -> spell 256+value, 64+ -> ((value >> 6) + 12) * 16 + (value & 63)
+- Flag bit 2 clear: spell = value, except 192-207 = accuracy/damage (448+) on weapons, protection/toughness (464+) on armor
+- Potions with no spell that link to a damage trap (0x180) are poisoned
+
+### Quality Descriptions (Block 5)
+- COMOBJ.DAT byte 10 bits 0-3 = quality type (15 = none); description = block5[type * 6 + offset(quality)]
+
+### NPC Data (Mobile objects only, 19 extra bytes, same as UW1)
+```
+Offset 0: HP
+Offset 3-4: goal (bits 0-3), gtarg (bits 4-11)
+Offset 5-6: level (bits 0-3), talkedto (bit 13), attitude (bits 14-15: hostile, upset, peaceful, friendly)
+Offset 14-15: yhome (bits 4-9), xhome (bits 10-15)
+Offset 17: hunger (bits 0-6)
+Offset 18: npc_whoami (conversation slot)
+```
+
+### Critter images (CRIT folder)
+- AS.AN maps creature → CRxx file + aux palette; CR.AN gives frames per animation/action/angle; PG.MP maps frames to CRxx.yy pages
+- `src/parsers/critter_parser.py`
+
+## Architecture Notes
+
+### Module Organization
+- `src/parsers/` - Binary format parsers (don't put game logic here)
+- `src/extractors/` - High-level extraction using parsers
+- `src/constants/` - All game constants (levels/worlds, runes, spells, NPCs, traps, etc.)
+- `src/models/` - Data classes for extracted data
+- `src/exporters/` - Export formats (JSON, XLSX)
+- `src/utils.py` - Shared utilities
+- `src/game_files.py` - Finds the game files: a DATA folder, an install folder, or GOG's game.gog (read with `src/parsers/iso_parser.py`); UW2's DATA folder is the one with SCD.ARK
+
+### Coding Conventions
+- Use relative imports within src package
+- All game constants in `src/constants/` (not scattered in extractors)
+- Use `parse_item_name()` from utils for consistent name parsing
+- Parsers should be stateless after `.parse()` is called
+- Extractors use dependency injection (pass data_path, not file handles)
+- Key everything by level slot, never by a 0-8 level number
+
+### Common Patterns
+
+```python
+# Parser pattern
+parser = SomeParser(filepath)
+parser.parse()
+data = parser.get_something()
+
+# Extractor pattern
+extractor = SomeExtractor(data_path)
+extractor.extract()
+results = extractor.get_all_items()
+```
+
+## Testing Changes
+
+**IMPORTANT: Always regenerate outputs after making any code changes so the user can test them.**
+
+### For XLSX output:
+```bash
+python main.py Input/UW2 Output --xlsx
+```
+
+### For Web Map Viewer:
+```bash
+make web
+```
+
+This generates `web/data/web_map_data.json` (levels in LEV.ARK order, each with its slot, world and `map_image`), `web/maps/levelNN.png` (NN = slot) and the images in `web/images/extracted/`. **If the changes require regeneration to take effect, prompt the user to restart their local web server** (e.g., refresh the browser or restart `make serve`).
+
+The game files come from `Input/UW2/` by default: a CD install's `DATA` and `CRIT` folders, or GOG's `game.gog` (a CD image the files are read from directly). Pass another location as main.py's first argument, or as `make web DATA_PATH=...`: an install folder (CD or GOG), a DATA folder, or game.gog. Required files:
+- STRINGS.PAK
+- LEV.ARK
+- CNV.ARK
+- OBJECTS.DAT
+- COMOBJ.DAT
+- SCD.ARK (marks the folder as UW2's)
+
+## Known Quirks
+
+1. **Quality 63** in COMOBJ.DAT usually means "undefined" (placeholder)
+2. **Objects at tile (0,0)** are often templates, not actually placed
+3. **Block 7 indices 0-16** are barter phrases, not NPC names
+4. **Conversation slot 0** means no conversation (monster)
+5. **Wands** store spell in linked object (item_id 0x120), not directly
+6. **Container odd IDs** (0x81, 0x83, etc.) are "open" versions
+7. **OBJECTS.GR placeholders**: the bed, large blackrock gem and force field sprites are text ("be d"), so they get no image
+
+## Adding New Features
+
+### To add a new extractor:
+1. Create `src/extractors/new_extractor.py`
+2. Use relative imports from `..parsers`, `..constants`, `..utils`
+3. Add to `src/extractors/__init__.py`
+4. Add export method to JsonExporter and XlsxExporter
+
+### To add new constants:
+1. Add to appropriate file in `src/constants/`
+2. Export from `src/constants/__init__.py`
+3. Import where needed: `from ..constants import NEW_CONSTANT`
+
+## Reference Documentation
+
+- Format docs: Underworld Adventures project (`uw-formats.txt`), and `docs/FORMATS.md` here
+- Spells, runes and skills: the Ultima Underworld II manual
+- Level coordinate system: (0,0) is SW corner, Y increases north, X increases east

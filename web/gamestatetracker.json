@@ -1,0 +1,6 @@
+{
+  "name": "Ultima Underworld II Reader",
+  "description": "Interactive maps of every world and level with every object and NPC; loads each SAVE folder in the selected save and shows what changed from the base game.",
+  "icon": "🗺️",
+  "urlTemplate": "?saveRootUrl={SAVE_ROOT_URL}&saveName={SAVE_NAME}"
+}
