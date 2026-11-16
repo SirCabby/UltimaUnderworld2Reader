@@ -1001,9 +1001,12 @@ class SaveGameComparator {
                 npcsWithChanges.push(npcCopy);
             }
             
+            // `level` is the LEV.ARK slot, as in the base data: mergeSaveLevels() and the
+            // viewer find a level's map, world and base objects by it. Only the changes
+            // are keyed by the levels-array index.
             result.levels.push({
-                level: levelNum,
-                name: saveLevel.name || `Level ${levelNum + 1}`,
+                level: slot,
+                name: saveLevel.name || baseLevels[levelNum]?.name || `Level slot ${slot}`,
                 objects: objectsWithChanges,
                 npcs: npcsWithChanges
             });
@@ -1216,13 +1219,13 @@ function mergeSaveLevels(baseData, saveData) {
             }
         }
     }
-    const getBaseLevelFor = (levelNum) => {
-        return baseLevels.find(l => l.level === levelNum) || baseLevels[levelNum] || {};
-    };
+    // Match levels by LEV.ARK slot only: UW2's slots have gaps (5-7, 18-23, ...), so a
+    // levels-array index names a different level (index 13 is Killorn Keep 1, slot 13
+    // the Prison Tower's sixth floor)
+    const baseLevelBySlot = new Map(baseLevels.map(level => [level.level, level]));
 
     return (saveData.levels || []).map(saveLevel => {
-        const levelNum = saveLevel.level ?? 0;
-        const baseLevel = getBaseLevelFor(levelNum);
+        const baseLevel = baseLevelBySlot.get(saveLevel.level) || {};
 
         const baseObjById = new Map((baseLevel.objects || []).map(o => [o.id, o]));
         const baseNpcById = new Map((baseLevel.npcs || []).map(n => [n.id, n]));
