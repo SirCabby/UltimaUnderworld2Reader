@@ -134,6 +134,16 @@ There are 8 slots per world: slot = world × 8 + level − 1. 42 slots hold a le
 The game names a world with string block 1, string 75 + world ("You are in the Ice Caverns"), and uses
 string 74, "an alternate dimension", beyond them.
 
+Slot 66 is the Scintillus Academy's secure vault. A scroll on the Academy's eighth level says the council had it
+built in the Ethereal Void, and the game treats it as part of the Void ("You are in the Ethereal Void"), but its
+only way in is the teleport trap on slot 47 at (46, 26), and its exits lead back to slot 47. The toolkit lists it
+with the Academy, as the Scintillus Secure Vault (`NAMED_LEVELS` in `src/constants/levels.py`).
+
+Slot 72 is an unused copy of slot 50, the Tomb of Praecor Loth's third level. Its tilemap is nearly the same
+and it has the same teleport traps back to slots 48, 49 and 51, but its textures and objects differ. No
+teleport trap (`z_pos` 73) or conversation `teleport_player` call leads to it, and saves keep it as shipped.
+The toolkit's exports and viewer leave it out.
+
 ### Level Data Block Layout (0x7E08 bytes)
 
 The first 0x7C08 bytes are laid out like a UW1 level:

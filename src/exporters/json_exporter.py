@@ -1268,19 +1268,21 @@ class JsonExporter:
                 
                 object_types[obj_id] = entry
         
-        # Worlds, for the viewer's world/level tabs
-        from ..constants import get_world_display_name, get_world_name, world_of
-        worlds = []
+        # Worlds, for the viewer's world/level tabs, in the viewer's order (WORLD_DISPLAY_ORDER).
+        # A level listed with another world than its slot's (the Academy's vault, see
+        # NAMED_LEVELS) goes with that world.
+        from ..constants import get_world_display_name, get_world_name, listed_world_of, world_display_rank
+        worlds = {}
         for level_num in level_numbers:
-            world = world_of(level_num)
-            if not worlds or worlds[-1]['world'] != world:
-                worlds.append({
+            world = listed_world_of(level_num)
+            if world not in worlds:
+                worlds[world] = {
                     'world': world,
                     'name': get_world_display_name(world),
                     'game_name': get_world_name(world, block1),
                     'levels': [],
-                })
-            worlds[-1]['levels'].append(level_num)
+                }
+            worlds[world]['levels'].append(level_num)
         
         # Build final data structure
         web_data = {
@@ -1291,7 +1293,7 @@ class JsonExporter:
                 'grid_size': 64,
                 'num_levels': len(level_numbers),
             },
-            'worlds': worlds,
+            'worlds': sorted(worlds.values(), key=lambda w: world_display_rank(w['world'])),
             'object_types': object_types,
             # Owner field value -> race name, for the browser's save-game parser
             'owner_names': {str(race): name for race, name in owner_names.items()},
@@ -1466,6 +1468,8 @@ class JsonExporter:
                 'npc_count': len(npcs_by_level[level_num]),
                 'secret_count': len(secrets_by_level[level_num]),
             }
+            if 'tab_label' in level_info:
+                level_entry['tab_label'] = level_info['tab_label']
             web_data['levels'].append(level_entry)
         
         output_file = self._write_json('web_map_data.json', web_data)

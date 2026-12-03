@@ -26,6 +26,7 @@ from src.game_files import find_game_data, GameDataNotFound
 from src.parsers import StringsParser, ObjectsParser, CommonObjectsParser, LevelParser, ConversationParser
 from src.extractors import ItemExtractor, NPCExtractor, SpellExtractor, SecretFinder
 from src.exporters import JsonExporter, XLSX_AVAILABLE
+from src.constants import is_unused_level
 
 if XLSX_AVAILABLE:
     from src.exporters import XlsxExporter
@@ -111,9 +112,11 @@ def extract_all(data_path: Path, output_path: Path, export_xlsx: bool = False) -
     print("[7/8] Exporting map data...")
     levels = LevelParser(data_path / "LEV.ARK")
     levels.parse()
-    exporter.export_map_data(levels.levels)
+    # The game's levels: LEV.ARK also holds an unused copy of one (constants/levels.py)
+    game_levels = {slot: level for slot, level in levels.levels.items() if not is_unused_level(slot)}
+    exporter.export_map_data(game_levels)
     extracted_data['levels'] = levels
-    print(f"       Exported data for {len(levels.levels)} levels")
+    print(f"       Exported data for {len(game_levels)} levels")
     
     # 8. Export web map viewer data
     print("[8/8] Exporting web map viewer data...")
@@ -173,7 +176,7 @@ def extract_all(data_path: Path, output_path: Path, export_xlsx: bool = False) -
         npcs=npcs.npcs, 
         npc_names=npcs.npc_names,
         item_types=items.item_types,
-        levels=levels.levels,
+        levels=game_levels,
         strings_parser=strings,
         secrets=secrets.secrets,
         conversations=convs.conversations,
@@ -210,7 +213,7 @@ def extract_all(data_path: Path, output_path: Path, export_xlsx: bool = False) -
     print()
     print("Summary:")
     print(f"  - {len(items.item_types)} unique item types")
-    print(f"  - {len(items.placed_items)} placed objects across {len(levels.levels)} levels")
+    print(f"  - {len(items.placed_items)} placed objects across {len(game_levels)} levels")
     print(f"  - {len(npcs.npcs)} NPCs with {len([n for n in npcs.npcs if n.conversation_slot > 0])} having conversations")
     print(f"  - {len(spells.spells)} spells in 8 circles")
     print(f"  - {len(convs.conversations)} conversation scripts")

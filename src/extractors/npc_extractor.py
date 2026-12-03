@@ -13,7 +13,7 @@ from ..parsers.strings_parser import StringsParser
 from ..parsers.level_parser import LevelParser
 from ..parsers.conversation_parser import ConversationParser
 from ..models.npc import NPCInfo
-from ..constants import get_npc_type_name
+from ..constants import get_npc_type_name, is_unused_level
 from ..utils import parse_item_name
 
 
@@ -77,7 +77,7 @@ class NPCExtractor:
         
         for level_num in self.levels.get_level_numbers():
             level = self.levels.get_level(level_num)
-            if not level:
+            if not level or is_unused_level(level_num):
                 continue
             
             for npc in level.get_all_npcs():

@@ -17,7 +17,7 @@ from .strings_parser import StringsParser
 from .objects_parser import ObjectsParser, CommonObjectsParser
 from ..extractors.item_extractor import ItemExtractor
 from ..utils import parse_item_name
-from ..constants import NPC_ATTITUDES, QUANTITY_CAPABLE_ITEMS, get_level_name
+from ..constants import NPC_ATTITUDES, QUANTITY_CAPABLE_ITEMS, get_level_name, is_unused_level
 
 
 class SaveGameParser:
@@ -78,7 +78,9 @@ class SaveGameParser:
         # Parse level data using existing LevelParser
         level_parser = LevelParser(self.lev_ark_path)
         level_parser.parse()
-        self.levels = level_parser.get_all_levels()
+        # The game's levels, as in the base game data (no unused copies)
+        self.levels = {slot: level for slot, level in level_parser.get_all_levels().items()
+                       if not is_unused_level(slot)}
         
         self._parsed = True
     

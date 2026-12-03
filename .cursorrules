@@ -167,6 +167,8 @@ The game files come from `Input/UW2/` by default: a CD install's `DATA` and `CRI
 5. **Wands** store spell in linked object (item_id 0x120), not directly
 6. **Container odd IDs** (0x81, 0x83, etc.) are "open" versions
 7. **OBJECTS.GR placeholders**: the bed, large blackrock gem and force field sprites are text ("be d"), so they get no image
+8. **Level slot 72** (world 9, "an alternate dimension") is an unused copy of the Tomb of Praecor Loth's third level (slot 50) that nothing leads to. `UNUSED_LEVEL_COPIES` lists it; the extractors, map generator and save parser skip it with `is_unused_level()`, while `LevelParser` still reads it for the debug tools
+9. **Level slot 66** (the Ethereal Void by its slot) is the Scintillus Academy's secure vault, reached only from the Academy's eighth level (slot 47). `NAMED_LEVELS` names it "Scintillus Secure Vault" and lists it with the Academy (`listed_world_of()`, and the web JSON's `world` and `tab_label`); teleport wording, stairs direction and map colours still use `world_of()`
 
 ## Adding New Features
 

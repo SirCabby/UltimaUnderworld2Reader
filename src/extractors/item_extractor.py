@@ -25,6 +25,7 @@ from ..constants import (
     STATIC_CONTAINERS,
     CARRYABLE_CONTAINERS,
     QUANTITY_CAPABLE_ITEMS,
+    is_unused_level,
 )
 from ..utils import parse_item_name
 
@@ -275,7 +276,7 @@ class ItemExtractor:
         
         for level_num in self.levels.get_level_numbers():
             level = self.levels.get_level(level_num)
-            if not level:
+            if not level or is_unused_level(level_num):
                 continue
             
             for idx, obj in level.objects.items():

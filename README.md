@@ -103,7 +103,7 @@ make web        # Generate all data
 make serve      # Start server at http://localhost:8080
 ```
 
-The level picker lists each world (Britannia, the Prison Tower, Killorn Keep, ...) with its levels; keys 1-8 pick a level of the current world. **Load Save** reads a `SAVEn` folder (its `LEV.ARK` and `DESC`) and shows what changed from the base game.
+The level picker lists each world (Britannia, the Prison Tower, Killorn Keep, ...) with its levels, in the order the game opens them (so the Pits of Carnage come before the Tomb of Praecor Loth), with the Scintillus Academy's secure vault after the Academy's eighth level; keys 1-8 pick a level of the current world. **Load Save** reads a `SAVEn` folder (its `LEV.ARK` and `DESC`) and shows what changed from the base game.
 
 ## Output Files
 
@@ -162,7 +162,7 @@ The level picker lists each world (Britannia, the Prison Tower, Killorn Keep, ..
 
 ### Levels and Worlds
 
-UW2's `LEV.ARK` has 80 level slots, 8 per world: a level's slot is `world * 8 + level - 1`. The 42 levels in the game are:
+UW2's `LEV.ARK` has 80 level slots, 8 per world: a level's slot is `world * 8 + level - 1`. 42 slots hold a level, and the 41 in the game are:
 
 | World | Slots |
 |-------|-------|
@@ -175,7 +175,10 @@ UW2's `LEV.ARK` has 80 level slots, 8 per world: a level's slot is `world * 8 + 
 | The Tomb of Praecor Loth | 48-51 |
 | The Pits of Carnage | 56-58 |
 | The Ethereal Void | 64-68, 70-71 |
-| An alternate dimension (the game's name for it) | 72 |
+
+The other, slot 72 (world 9, which the game would call "an alternate dimension"), is an unused copy of the Tomb of Praecor Loth's third level (slot 50) with other textures and objects. Nothing leads there, so the exports and the viewer leave it out.
+
+Slot 66 is the Scintillus Academy's secure vault, which the Academy's council had built in the Ethereal Void. Its only way in is from the Academy's eighth level (slot 47), so the exports and the viewer list it with the Academy, as the Scintillus Secure Vault.
 
 Everything keys levels by slot: `Level.level_num`, the exports' `level` fields, teleport traps (`z_pos` is the destination slot + 1) and save games. `src/constants/levels.py` names them.
 

@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 
 from ..parsers.strings_parser import StringsParser
 from ..parsers.level_parser import LevelParser, TileType
-from ..constants.levels import get_level_name
+from ..constants.levels import get_level_name, is_unused_level
 from ..utils import parse_item_name
 from ..constants.traps import (
     is_trap, is_trigger,
@@ -110,7 +110,7 @@ class SecretFinder:
         
         for level_num in self.levels.get_level_numbers():
             level = self.levels.get_level(level_num)
-            if not level:
+            if not level or is_unused_level(level_num):
                 continue
             
             self._find_triggers(level_num, level)

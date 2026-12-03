@@ -5,7 +5,10 @@
  * UW2's levels come in worlds (Britannia, the Prison Tower, ...). The data's
  * levels array holds every level in LEV.ARK order; each entry's `level` is its
  * LEV.ARK slot (world * 8 + level within the world), which teleports and save
- * games use. state.currentLevel is an index into that array.
+ * games use. state.currentLevel is an index into that array. Its `world` is the
+ * world the level picker lists it with: the slot's, except for the Scintillus
+ * Academy's secure vault (slot 66, in the Ethereal Void), which has a
+ * `tab_label` instead of a `world_level` (src/constants/levels.py NAMED_LEVELS).
  */
 
 // ============================================================================
@@ -1919,6 +1922,14 @@ function renderLevelTabs() {
         }
         group.entries.push({ level, index });
     });
+    // Rows in the data's world order (the order the game opens them, so the Pits of
+    // Carnage come before the Tomb of Praecor Loth), else in level order
+    const worldOrder = (state.data.worlds || []).map(w => w.world);
+    const rank = world => {
+        const i = worldOrder.indexOf(world);
+        return i < 0 ? worldOrder.length : i;
+    };
+    worlds.sort((a, b) => rank(a.world) - rank(b.world));
     
     worlds.forEach(group => {
         const row = document.createElement('div');
@@ -1937,7 +1948,7 @@ function renderLevelTabs() {
             const tab = document.createElement('button');
             tab.className = 'level-tab';
             tab.dataset.index = index;
-            tab.textContent = level.world_level || index + 1;
+            tab.textContent = level.tab_label || level.world_level || index + 1;
             tab.title = level.name || `Level ${index + 1}`;
             tab.addEventListener('click', () => selectLevel(index));
             tabs.appendChild(tab);

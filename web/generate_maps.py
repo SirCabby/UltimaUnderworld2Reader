@@ -34,7 +34,7 @@ from src.parsers.palette_parser import PaletteParser
 from src.parsers.terrain_parser import TerrainParser
 from src.parsers.texture_parser import TextureParser
 from src.parsers.texture_mapping import TextureMapping, parse_texture_mapping
-from src.constants.levels import get_level_name, world_of
+from src.constants.levels import get_level_name, is_unused_level, world_of
 from src.game_files import find_game_data, GameDataNotFound
 from src.utils import save_png
 
@@ -447,7 +447,7 @@ def generate_maps(data_dir: Path, output_dir: Path):
     print(f"Parsing level data from {lev_ark_path}...")
     level_parser = LevelParser(lev_ark_path)
     level_parser.parse()
-    level_slots = level_parser.get_level_numbers()
+    level_slots = [slot for slot in level_parser.get_level_numbers() if not is_unused_level(slot)]
 
     print(f"Generating maps for {len(level_slots)} levels...")
 
